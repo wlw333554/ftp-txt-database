@@ -174,10 +174,22 @@ class UltimateFTPProcessor:
             self.logger.error(f"初始化数据库失败: {str(e)}")
             raise
 
+    @staticmethod
+    def _safe_text(value):
+        """清理字符串中的代理项字符，避免写入 SQLite 时报 surrogates not allowed"""
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            value = str(value)
+        return value.encode('utf-8', 'replace').decode('utf-8', 'replace')
+
     def _commit_result(self, result):
         """主线程按序号顺序把一个文件夹的结果入库（一次提交，避免并发写乱）"""
         folder_num = result['folder_num']
-        records = result['records']
+        records = [
+            tuple(self._safe_text(v) for v in row)
+            for row in result['records']
+        ]
         if records:
             try:
                 cursor = self.conn.cursor()
