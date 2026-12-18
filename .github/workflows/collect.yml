@@ -1,0 +1,61 @@
+name: FTP TXT 采集入库
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      start:
+        description: '起始序号'
+        required: false
+        default: '1'
+      end:
+        description: '结束序号'
+        required: false
+        default: '6314'
+      threads:
+        description: '下载线程数'
+        required: false
+        default: '6'
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖（含 7-Zip）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 运行采集脚本
+        env:
+          FTP_START: ${{ github.event.inputs.start || '1' }}
+          FTP_END: ${{ github.event.inputs.end || '10' }}
+          FTP_THREADS: ${{ github.event.inputs.threads || '6' }}
+          FTP_DB_PATH: ftp_txt_database.db
+          FTP_PROGRESS: '0'
+          CI: 'true'
+        run: python collector.py
+
+      - name: 上传数据库与日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ftp-txt-database
+          path: |
+            ftp_txt_database.db
+            ftp_processor.log
+            keyword_matches.log
+          if-no-files-found: warn
